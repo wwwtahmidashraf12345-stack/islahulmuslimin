@@ -17,7 +17,17 @@ app.use('/api/summary', require('./src/routes/summary'));
 app.use('/api/projects', require('./src/routes/projects'));
 
 // ফ্রন্টএন্ড (public/index.html) স্ট্যাটিক ফাইল হিসেবে সার্ভ করা
-app.use(express.static(path.join(__dirname, 'public')));
+app.use(express.static(path.join(__dirname, 'public'), {
+  etag: false,
+  lastModified: false,
+  setHeaders(res, filePath) {
+    if (path.basename(filePath) === 'index.html') {
+      res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
+      res.setHeader('Pragma', 'no-cache');
+      res.setHeader('Expires', '0');
+    }
+  },
+}));
 app.get('*', (req, res) => {
   res.sendFile(path.join(__dirname, 'public', 'index.html'));
 });

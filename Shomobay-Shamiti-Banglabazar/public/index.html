@@ -308,6 +308,26 @@
   .print-month small{font-size:.82em;font-weight:600;margin-top:1px;}
   .print-month .due-text{color:#8B2E2E;}
   .print-footer{display:flex;justify-content:space-between;margin-top:16px;border-top:1px solid #bbb;padding-top:8px;}
+  .due-print-sheet{display:none;width:194mm;min-height:281mm;color:#111;background:#fff;padding:8mm;font-family:'Noto Serif Bengali',serif;border:1px solid #26372f;}
+  .due-print-sheet .print-org{font-size:20px;text-align:center;font-weight:900;}
+  .due-print-sheet .due-print-sub{font-size:11px;text-align:center;margin:2mm 0 4mm;}
+  .due-print-summary{display:grid;grid-template-columns:repeat(3,1fr);border:1px solid #26372f;margin-bottom:4mm;}
+  .due-print-summary div{text-align:center;padding:3mm 2mm;border-right:1px solid #26372f;font-weight:700;}
+  .due-print-summary div:last-child{border-right:0;}
+  .due-print-summary b{display:block;color:#16332B;font-size:14px;margin-top:1mm;}
+  .due-print-table{width:100%;border-collapse:collapse;font-size:9.5px;table-layout:fixed;}
+  .due-print-table th,.due-print-table td{border:1px solid #26372f;padding:2mm 1.5mm;vertical-align:top;}
+  .due-print-table th{background:#16332B;color:#fff!important;text-align:center;}
+  .due-print-table .due-col-no{width:8mm!important;text-align:center;}
+  .due-print-table .due-col-member{width:35mm!important;}
+  .due-print-table .due-col-detail{width:auto!important;}
+  .due-print-table .due-col-amount{width:28mm!important;text-align:right;font-weight:800;color:#8B2E2E;}
+  .print-preview-modal .due-print-sheet{height:auto!important;min-height:281mm!important;overflow:visible!important;}
+  .due-detail{line-height:1.55;overflow-wrap:anywhere;}
+  .due-detail-block{display:block;}
+  .due-detail-block + .due-detail-block{margin-top:1.2mm;padding-top:1.2mm;border-top:1px dotted #9aa39d;}
+  .due-detail-label{font-weight:800;color:#16332B;margin-left:1mm;}
+  .due-print-foot{display:flex;justify-content:flex-end;margin-top:5mm;border-top:1px solid #26372f;padding-top:3mm;font-weight:800;}
 
   @media print{
     @page{size:A4 portrait;margin:8mm;}
@@ -344,6 +364,15 @@
     .print-month{grid-template-columns:minmax(0,1fr) max-content!important;gap:3px!important;padding:1.2mm 0!important;font-weight:600!important;border-bottom-width:1px!important;font-size:9.8px!important;}
     .print-month b,.print-month small{font-weight:800!important;}
     .print-footer{margin-top:auto!important;padding:4mm 0 1mm!important;border-top:1px solid #000!important;font-size:11.5px!important;}
+    .due-print-sheet{height:auto!important;min-height:281mm!important;max-height:none!important;overflow:visible!important;padding:8mm!important;}
+    .due-print-sheet .print-org{font-size:20px!important;margin-bottom:0!important;}
+    .due-print-sub{font-size:11px!important;margin:2mm 0 4mm!important;text-align:center!important;}
+    .due-print-summary b{font-size:14px!important;}
+    .due-print-table{font-size:9.5px!important;}
+    .due-print-table th{background:#16332B!important;color:#fff!important;border:1px solid #000!important;}
+    .due-print-table td{border:1px solid #000!important;}
+    .due-detail{line-height:1.55!important;}
+    .due-detail-label{color:#16332B!important;font-weight:800!important;}
   }
 </style>
 </head>
@@ -1105,6 +1134,9 @@ async function viewDues(){
   const memberRows = results.map(duesRowHtml).join('');
   return `
   <h2 class="section-title">বকেয়া হিসাব</h2>
+  <div class="toolbar screen-only">
+    <button class="btn brass sm" id="printDuesBtn">প্রিন্ট / PDF ডাউনলোড</button>
+  </div>
   <div class="stat-row">
     <div class="stat"><b>${toBn(results.length)}</b><span>বকেয়া সদস্য</span></div>
     <div class="stat"><b>${taka(totalDue)}</b><span>মোট বকেয়া</span></div>
@@ -1186,6 +1218,125 @@ function openModal(html){
   return bg;
 }
 function closeModal(bg){ bg.remove(); }
+
+function renderDuesPrintSheet(results, totalDue){
+  const rows = results.map((r,index)=>{
+    const regularLabels = new Set();
+    const regularLabelOrder = new Map();
+    let regularIndex = 0;
+    monthsInRange().slice(0,elapsedRegularMonths()).forEach(item=>{
+      const bnLabel = `${item.label} ${toBn(item.y)}`;
+      const rawLabel = `${item.label} ${item.y}`;
+      regularLabels.add(bnLabel);
+      regularLabels.add(rawLabel);
+      regularLabelOrder.set(bnLabel, regularIndex);
+      regularLabelOrder.set(rawLabel, regularIndex);
+      regularIndex++;
+    });
+    const monthly = r.dueLabels
+      .filter(label=>regularLabels.has(label))
+      .sort((a,b)=>(regularLabelOrder.get(a)||0)-(regularLabelOrder.get(b)||0));
+    const levyOrder = new Map(DATA.specialLevies.map((levy,index)=>[levy.title,index]));
+    const levies = r.dueLabels
+      .filter(label=>!regularLabels.has(label))
+      .sort((a,b)=>(levyOrder.get(a)||0)-(levyOrder.get(b)||0));
+    const monthlyByYear = new Map();
+    monthly.forEach(label=>{
+      const match = label.match(/([0-9০-৯]{4})$/);
+      if(match){
+        const rawYear = match[1].replace(/[০-৯]/g,d=>'০১২৩৪৫৬৭৮৯'.indexOf(d));
+        const year = toBn(rawYear);
+        const month = label.replace(/\s+[0-9০-৯]{4}$/, '').trim();
+        if(!monthlyByYear.has(year)) monthlyByYear.set(year, []);
+        monthlyByYear.get(year).push(month);
+      }
+    });
+    const monthlyDetail = Array.from(monthlyByYear.entries()).map(([year,monthNames]) =>
+      `${esc(year)}: ${monthNames.map(month=>esc(month)).join(' • ')}`
+    ).join('<br>');
+    const detail = [
+      monthly.length ? `<span class="due-detail-block"><span class="due-detail-label">মাসিক:</span> ${monthlyDetail}</span>` : '',
+      levies.length ? `<span class="due-detail-block"><span class="due-detail-label">এককালীন চাঁদা:</span> ${esc(levies.join(' • '))}</span>` : ''
+    ].join('');
+    return `
+      <tr>
+        <td class="due-col-no">${toBn(index+1)}</td>
+        <td class="due-col-member">সদস্য নং ${toBn(r.member.memberNo)}<br><b>${esc(r.member.name||'নাম যোগ করুন')}</b></td>
+        <td class="due-col-detail"><div class="due-detail">${detail || '<span>বকেয়া</span>'}</div></td>
+        <td class="due-col-amount">${taka(r.due)}</td>
+      </tr>`;
+  }).join('');
+  return `
+  <section class="print-sheet due-print-sheet">
+    <div class="print-org">${esc(DATA.org.name||'বাংলাবাজার ইসলাহুল মুসলিমীন ইসলামী সংগঠন')}</div>
+    <div class="due-print-sub">বকেয়া হিসাব — প্রিন্ট তারিখ: ${bnDate(todayISO())}</div>
+    <div class="due-print-summary">
+      <div>বকেয়া সদস্য<b>${toBn(results.length)} জন</b></div>
+      <div>মোট বকেয়া<b>${taka(totalDue)}</b></div>
+      <div>প্রিন্ট তারিখ<b>${bnDate(todayISO())}</b></div>
+    </div>
+    ${rows ? `
+    <table class="due-print-table">
+      <colgroup><col style="width:8mm"><col style="width:35mm"><col><col style="width:28mm"></colgroup>
+      <thead><tr><th class="due-col-no">ক্রম</th><th class="due-col-member">সদস্য</th><th class="due-col-detail">বকেয়া বিবরণ</th><th class="due-col-amount">বকেয়া টাকা</th></tr></thead>
+      <tbody>${rows}</tbody>
+    </table>` : '<div class="empty">কোনো সদস্যের বকেয়া নেই</div>'}
+  </section>`;
+}
+
+function openDuesPrintPreview(){
+  computeAllDues().then(results=>{
+    const totalDue = results.reduce((sum,result)=>sum+result.due,0);
+    const bg = openModal(`
+      <div class="print-preview-toolbar">
+        <button class="btn ghost sm" id="closePrintPreview">বন্ধ করুন</button>
+        <button class="btn brass sm" id="printNowBtn">প্রিন্ট করুন</button>
+        <button class="btn brass sm" id="downloadPdfBtn">PDF ডাউনলোড</button>
+      </div>
+      <div class="print-page-preview">${renderDuesPrintSheet(results,totalDue)}</div>
+    `);
+    bg.querySelector('.modal').classList.add('print-preview-modal');
+    bg.querySelector('#closePrintPreview').onclick = ()=>closeModal(bg);
+    bg.querySelector('#printNowBtn').onclick = ()=>{
+      document.body.classList.add('print-modal-mode');
+      window.addEventListener('afterprint', ()=>document.body.classList.remove('print-modal-mode'), {once:true});
+      setTimeout(()=>document.body.classList.remove('print-modal-mode'),1500);
+      window.print();
+    };
+    bg.querySelector('#downloadPdfBtn').onclick = async ()=>{
+      const button = bg.querySelector('#downloadPdfBtn');
+      const exportContainer = document.createElement('div');
+      button.disabled = true;
+      button.textContent = 'PDF তৈরি হচ্ছে...';
+      try{
+        const createPdf = await loadPdfLibrary();
+        if(document.fonts?.ready) await document.fonts.ready;
+        const exportSheet = bg.querySelector('.due-print-sheet').cloneNode(true);
+        exportSheet.style.transform='none';
+        exportSheet.style.display='block';
+        exportContainer.style.cssText='position:relative;width:194mm;max-width:none;overflow:hidden;padding:0;border:0;z-index:-1;background:#fff;';
+        exportContainer.appendChild(exportSheet);
+        document.body.appendChild(exportContainer);
+        await createPdf().set({
+          margin:0,
+          filename:'due-members-overview.pdf',
+          image:{type:'jpeg',quality:0.98},
+          html2canvas:{scale:2,backgroundColor:'#fff',scrollX:0,scrollY:0},
+          jsPDF:{unit:'mm',format:'a4',orientation:'portrait'},
+          pagebreak:{mode:['css','legacy']}
+        }).from(exportContainer).save();
+        toast('PDF ডাউনলোড সম্পন্ন হয়েছে');
+      }catch(error){
+        console.error('Due PDF download failed:',error);
+        toast('PDF ডাউনলোড করা যায়নি। আবার চেষ্টা করুন।',true);
+      }finally{
+        exportContainer.remove();
+        button.disabled=false;
+        button.textContent='PDF ডাউনলোড';
+      }
+    };
+  });
+}
 
 let pdfLibraryPromise = null;
 function loadPdfLibrary(){
@@ -1385,6 +1536,8 @@ function attachPageEvents(page, id){
   });
 
   if(page==='dues'){
+    const printDuesBtn=document.getElementById('printDuesBtn');
+    if(printDuesBtn) printDuesBtn.onclick=openDuesPrintPreview;
     document.querySelectorAll('[data-due-tab]').forEach(tab=>{
       tab.onclick = ()=>{
         dueViewMode = tab.getAttribute('data-due-tab');
