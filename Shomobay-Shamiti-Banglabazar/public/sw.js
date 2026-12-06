@@ -1,4 +1,4 @@
-const CACHE_NAME = 'banglabazar-pwa-v8';
+const CACHE_NAME = 'banglabazar-pwa-v9';
 const APP_SHELL = [
   '/',
   '/manifest.webmanifest',
@@ -17,6 +17,10 @@ self.addEventListener('activate', (event) => {
     )
   );
   self.clients.claim();
+});
+
+self.addEventListener('message', (event) => {
+  if(event.data && event.data.type==='SKIP_WAITING') self.skipWaiting();
 });
 
 self.addEventListener('fetch', (event) => {
