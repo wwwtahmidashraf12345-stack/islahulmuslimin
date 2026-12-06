@@ -15,6 +15,7 @@ app.use('/api/ledger', require('./src/routes/ledger'));
 app.use('/api/levies', require('./src/routes/levies'));
 app.use('/api/summary', require('./src/routes/summary'));
 app.use('/api/projects', require('./src/routes/projects'));
+app.use('/api/assistant', require('./src/routes/assistant'));
 
 // ফ্রন্টএন্ড (public/index.html) স্ট্যাটিক ফাইল হিসেবে সার্ভ করা
 app.use(express.static(path.join(__dirname, 'public'), {

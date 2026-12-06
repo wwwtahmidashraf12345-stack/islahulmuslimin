@@ -332,7 +332,7 @@
   @media print{
     @page{size:A4 portrait;margin:8mm;}
     html,body{background:#fff!important;color:#000!important;-webkit-print-color-adjust:exact;print-color-adjust:exact;}
-    .hero,nav,.view-only-note,.screen-only,.back-toolbar,.loading,.toast,.print-preview-toolbar{display:none!important;}
+    .hero,nav,.view-only-note,.screen-only,.back-toolbar,.loading,.toast,.print-preview-toolbar,.whatsapp-agent-btn,.whatsapp-agent-popup{display:none!important;}
     main{max-width:none!important;margin:0!important;padding:0!important;background:none!important;}
     main>*:not(.print-sheet){display:none!important;}
     main>.print-sheet{display:block!important;}
@@ -374,6 +374,76 @@
     .due-detail{line-height:1.55!important;}
     .due-detail-label{color:#16332B!important;font-weight:800!important;}
   }
+
+    /* ---------- WHATSAPP AGENT ---------- */
+    .whatsapp-agent-btn{
+      position:fixed;right:18px;bottom:18px;z-index:1100;
+      width:58px;height:58px;border:0;border-radius:50%;
+      background:#25D366;color:#fff;
+      display:flex;align-items:center;justify-content:center;
+      box-shadow:0 8px 24px rgba(22,51,43,.28);
+      transition:transform .18s ease,box-shadow .18s ease;
+    }
+    .whatsapp-agent-btn:hover,.whatsapp-agent-btn:focus-visible{
+      transform:translateY(-3px);box-shadow:0 12px 28px rgba(22,51,43,.34);outline:none;
+    }
+    .whatsapp-agent-btn svg{width:31px;height:31px;fill:currentColor;}
+    .whatsapp-agent-popup{
+      position:fixed;right:18px;bottom:86px;z-index:1099;
+      width:min(340px,calc(100vw - 36px));
+      background:var(--card);border:1px solid var(--line);border-radius:14px;
+      box-shadow:0 16px 40px rgba(22,51,43,.28);overflow:hidden;
+      opacity:0;visibility:hidden;transform:translateY(12px) scale(.98);
+      transition:opacity .22s ease,transform .22s ease,visibility 0s linear .22s;
+    }
+    .whatsapp-agent-popup.open{
+      opacity:1;visibility:visible;transform:translateY(0) scale(1);
+      transition:opacity .22s ease,transform .22s ease,visibility 0s;
+    }
+    .whatsapp-agent-header{
+      background:var(--green);color:#fff;padding:13px 14px;
+      display:flex;align-items:center;gap:10px;
+    }
+    .whatsapp-agent-avatar{
+      width:42px;height:42px;border-radius:50%;background:#25D366;
+      display:flex;align-items:center;justify-content:center;flex-shrink:0;
+    }
+    .whatsapp-agent-avatar svg{width:24px;height:24px;fill:#fff;}
+    .whatsapp-agent-title{flex:1;min-width:0;}
+    .whatsapp-agent-title b{display:block;font-size:14.5px;}
+    .whatsapp-agent-title span{display:block;font-size:11.5px;color:#cde8d7;margin-top:1px;}
+    .whatsapp-agent-close{
+      width:32px;height:32px;border:0;border-radius:50%;background:rgba(255,255,255,.1);
+      color:#fff;font-size:21px;line-height:1;
+    }
+    .whatsapp-agent-body{padding:14px;background:#f3ead7;}
+    .whatsapp-agent-message{
+      background:#fff;border-radius:4px 10px 10px 10px;padding:10px 12px;
+      font-size:13.5px;line-height:1.6;box-shadow:0 2px 6px rgba(22,51,43,.08);
+    }
+    .whatsapp-agent-actions{display:flex;gap:8px;margin-top:12px;}
+    .whatsapp-agent-start{
+      flex:1;border:0;border-radius:8px;background:#25D366;color:#fff;
+      min-height:42px;font-weight:700;display:flex;align-items:center;
+      justify-content:center;gap:7px;
+    }
+    .whatsapp-agent-start svg{width:20px;height:20px;fill:currentColor;}
+    .ai-agent-popup{height:min(520px,calc(100vh - 110px));display:flex;flex-direction:column;}
+    .ai-agent-body{flex:1;min-height:0;padding:12px;background:#f3ead7;display:flex;flex-direction:column;}
+    .ai-agent-messages{flex:1;min-height:0;overflow-y:auto;display:flex;flex-direction:column;gap:8px;padding-right:2px;}
+    .ai-agent-message{max-width:88%;padding:9px 11px;border-radius:10px;font-size:13.2px;line-height:1.55;word-break:break-word;}
+    .ai-agent-message.user{align-self:flex-end;background:var(--green);color:#fff;border-bottom-right-radius:3px;}
+    .ai-agent-message.assistant{align-self:flex-start;background:#fff;color:var(--ink);border-bottom-left-radius:3px;box-shadow:0 2px 7px rgba(22,51,43,.08);}
+    .ai-agent-message.typing{color:var(--ink-soft);font-style:italic;}
+    .ai-agent-form{display:flex;gap:7px;margin-top:10px;}
+    .ai-agent-input{flex:1;min-width:0;border:1px solid var(--line);border-radius:8px;padding:9px 10px;font-family:inherit;font-size:13px;background:#fff;}
+    .ai-agent-send{width:42px;border:0;border-radius:8px;background:var(--green);color:#fff;font-size:18px;}
+    .ai-agent-send:disabled{opacity:.55;cursor:not-allowed;}
+    .ai-agent-whatsapp{border:0;background:none;color:#188c49;font-size:11.5px;padding:8px 2px 0;text-align:center;}
+    @media(max-width:480px){
+      .whatsapp-agent-btn{right:14px;bottom:14px;width:54px;height:54px;}
+      .whatsapp-agent-popup{right:12px;bottom:78px;width:calc(100vw - 24px);}
+    }
 </style>
 </head>
 <body>
@@ -427,6 +497,118 @@ let DATA = { org:null, members:[], income:[], expense:[], specialLevies:[], proj
 const monthsCache = {};
 const memberYearState = {};
 let dueViewMode = 'member';
+
+function attachWhatsAppAgent(){
+  let popup = document.getElementById('whatsappAgentPopup');
+  let button = document.getElementById('whatsappAgentButton');
+
+  if(!popup){
+    popup = document.createElement('div');
+    popup.id = 'whatsappAgentPopup';
+    popup.className = 'whatsapp-agent-popup ai-agent-popup';
+    popup.setAttribute('role','dialog');
+    popup.setAttribute('aria-label','AI সহকারী');
+    popup.innerHTML = `
+      <div class="whatsapp-agent-header">
+        <div class="whatsapp-agent-avatar" aria-hidden="true">
+          <svg viewBox="0 0 24 24"><path d="M12 2l1.9 5.1L19 9l-5.1 1.9L12 16l-1.9-5.1L5 9l5.1-1.9L12 2Zm6 12l1 2.6L22 17l-3 1.4L18 21l-1-2.6L14 17l3-1.4L18 14Z"/></svg>
+        </div>
+        <div class="whatsapp-agent-title">
+          <b>AI সহকারী এজেন্ট</b>
+          <span>সিস্টেমের ডেটা ও তথ্য জানে</span>
+        </div>
+        <button type="button" class="whatsapp-agent-close" id="whatsappAgentClose" aria-label="বন্ধ করুন">&times;</button>
+      </div>
+      <div class="ai-agent-body">
+        <div class="ai-agent-messages" id="aiAgentMessages" aria-live="polite">
+          <div class="ai-agent-message assistant">আসসালামু আলাইকুম। ব্যালেন্স, সদস্য, আয়-ব্যয়, লেভি বা প্রজেক্ট সম্পর্কে প্রশ্ন করুন।</div>
+        </div>
+        <form class="ai-agent-form" id="aiAgentForm">
+          <input class="ai-agent-input" id="aiAgentInput" maxlength="1000" autocomplete="off" placeholder="আপনার প্রশ্ন লিখুন..." aria-label="AI সহকারীকে প্রশ্ন করুন">
+          <button type="submit" class="ai-agent-send" id="aiAgentSend" aria-label="প্রশ্ন পাঠান">➤</button>
+        </form>
+        <button type="button" class="ai-agent-whatsapp" id="whatsappAgentStart">উত্তরে সন্তুষ্ট না হলে WhatsApp কাস্টমার সার্ভিসে যান</button>
+      </div>`;
+    document.body.appendChild(popup);
+  }
+
+  if(!button){
+    button = document.createElement('button');
+    button.type = 'button';
+    button.id = 'whatsappAgentButton';
+    button.className = 'whatsapp-agent-btn';
+    button.setAttribute('aria-label','AI সহকারী এজেন্ট খুলুন');
+    button.setAttribute('aria-expanded','false');
+    button.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l1.9 5.1L19 9l-5.1 1.9L12 16l-1.9-5.1L5 9l5.1-1.9L12 2Zm6 12l1 2.6L22 17l-3 1.4L18 21l-1-2.6L14 17l3-1.4L18 14Z"/></svg>`;
+    document.body.appendChild(button);
+  }
+
+  button.onclick = ()=>{
+    const open = popup.classList.toggle('open');
+    button.setAttribute('aria-expanded',String(open));
+  };
+  document.getElementById('whatsappAgentClose').onclick = ()=>{
+    popup.classList.remove('open');
+    button.setAttribute('aria-expanded','false');
+  };
+  document.getElementById('whatsappAgentStart').onclick = ()=>{
+    const configuredPhone = (DATA.org && DATA.org.contactPhone) ? DATA.org.contactPhone : '+8801642305371';
+    const phone = String(configuredPhone).replace(/\D/g,'');
+    const orgName = DATA.org && DATA.org.name ? DATA.org.name : 'বাংলাবাজার ইসলাহুল মুসলিমীন ইসলামী সংগঠন';
+    const text = `আসসালামু আলাইকুম, ${orgName}-এর তথ্য ও সহায়তা নিতে চাই।`;
+    window.open(`https://wa.me/${phone}?text=${encodeURIComponent(text)}`,'_blank','noopener,noreferrer');
+  };
+
+  const chatForm = document.getElementById('aiAgentForm');
+  const chatInput = document.getElementById('aiAgentInput');
+  const chatMessages = document.getElementById('aiAgentMessages');
+  const chatSend = document.getElementById('aiAgentSend');
+  chatForm.onsubmit = async (event)=>{
+    event.preventDefault();
+    const message = chatInput.value.trim();
+    if(!message) return;
+    chatInput.value = '';
+
+    const history = [];
+    chatMessages.querySelectorAll('.ai-agent-message').forEach((node)=>{
+      if(node.classList.contains('typing')) return;
+      history.push({
+        role: node.classList.contains('user') ? 'user' : 'assistant',
+        content: node.textContent,
+      });
+    });
+
+    const userNode = document.createElement('div');
+    userNode.className = 'ai-agent-message user';
+    userNode.textContent = message;
+    chatMessages.appendChild(userNode);
+
+    const typingNode = document.createElement('div');
+    typingNode.className = 'ai-agent-message assistant typing';
+    typingNode.textContent = 'উত্তর খোঁজা হচ্ছে...';
+    chatMessages.appendChild(typingNode);
+    chatMessages.scrollTop = chatMessages.scrollHeight;
+    chatSend.disabled = true;
+
+    try{
+      const response = await fetch('/api/assistant/chat',{
+        method:'POST',
+        headers:{'Content-Type':'application/json'},
+        body:JSON.stringify({message,history}),
+      });
+      const data = await response.json();
+      typingNode.classList.remove('typing');
+      typingNode.textContent = data.answer || data.error || 'এই মুহূর্তে উত্তর দেওয়া যাচ্ছে না।';
+    }catch(error){
+      typingNode.classList.remove('typing');
+      typingNode.textContent = 'সার্ভারের সাথে যোগাযোগ করা যাচ্ছে না।';
+    }finally{
+      chatSend.disabled = false;
+      chatMessages.scrollTop = chatMessages.scrollHeight;
+      chatInput.focus();
+    }
+  };
+}
 
 async function loadAll(){
   const [org, members, income, expense, levies, projects, summary, status] = await Promise.all([
@@ -702,6 +884,7 @@ async function render(){
   const globalBackBtn=document.getElementById('globalBackBtn');
   if(globalBackBtn) globalBackBtn.onclick=goBack;
   attachPageEvents(page, id);
+  attachWhatsAppAgent();
   applyLanguage(document.getElementById('root'));
 }
 
