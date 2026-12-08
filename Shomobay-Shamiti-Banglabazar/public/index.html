@@ -1059,7 +1059,7 @@ function viewMembers(){
     .sort((a,b)=>a.memberNo-b.memberNo)
     .map(m=>{
       return `
-      <a class="list-item member-row" data-nav="member/${m.id}" data-search="${esc(m.name)} ${toBn(m.memberNo)}">
+      <a class="list-item member-row" data-nav="member/${m.id}" data-member-type="${m.memberType === 'teacher' ? 'teacher' : 'student'}" data-search="${esc(m.name)} ${toBn(m.memberNo)}">
         ${memberAvatar(m)}
         <div class="meta">
           <div class="name ${m.name?'':'placeholder'}">সদস্য নং ${toBn(m.memberNo)} — ${m.name?esc(m.name):'নাম যোগ করুন'}</div>
@@ -1071,6 +1071,11 @@ function viewMembers(){
   <h2 class="section-title">সকল সদস্য</h2>
   <div class="toolbar">
     <input class="search" id="memberSearch" placeholder="নাম বা সদস্য নং দিয়ে খুঁজুন...">
+    <button class="btn ghost sm member-type-filter" data-member-type="all">সকল</button>
+    <button class="btn ghost sm member-type-filter" data-member-type="student">ছাত্র</button>
+    <button class="btn ghost sm member-type-filter" data-member-type="teacher">শিক্ষক</button>
+    <button class="btn brass sm" id="studentMembersPdfBtn">ছাত্রদের বকেয়া PDF</button>
+    <button class="btn brass sm" id="teacherMembersPdfBtn">শিক্ষকদের বকেয়া PDF</button>
     ${unlocked?`<button class="btn brass sm" id="addMemberBtnTop">${ICN.plus} সদস্য</button>
     <button class="btn ghost sm" id="bulkAddBtnTop">একসাথে অনেকজন যোগ করুন</button>`:''}
   </div>
@@ -1318,7 +1323,9 @@ async function viewDues(){
   return `
   <h2 class="section-title">বকেয়া হিসাব</h2>
   <div class="toolbar screen-only">
-    <button class="btn brass sm" id="printDuesBtn">প্রিন্ট / PDF ডাউনলোড</button>
+    <button class="btn brass sm" id="printDuesBtn">সকলের বকেয়া PDF</button>
+    <button class="btn ghost sm" id="printStudentDuesBtn">ছাত্রদের বকেয়া PDF</button>
+    <button class="btn ghost sm" id="printTeacherDuesBtn">শিক্ষকদের বকেয়া PDF</button>
   </div>
   <div class="stat-row">
     <div class="stat"><b>${toBn(results.length)}</b><span>বকেয়া সদস্য</span></div>
@@ -1402,7 +1409,7 @@ function openModal(html){
 }
 function closeModal(bg){ bg.remove(); }
 
-function renderDuesPrintSheet(results, totalDue){
+function renderDuesPrintSheet(results, totalDue, memberType = null){
   const rows = results.map((r,index)=>{
     const regularLabels = new Set();
     const regularLabelOrder = new Map();
@@ -1449,10 +1456,15 @@ function renderDuesPrintSheet(results, totalDue){
         <td class="due-col-amount">${taka(r.due)}</td>
       </tr>`;
   }).join('');
+  const categoryTitle = memberType === 'student'
+    ? 'ছাত্রদের বকেয়া হিসাব'
+    : memberType === 'teacher'
+      ? 'শিক্ষকদের বকেয়া হিসাব'
+      : 'সকল সদস্যের বকেয়া হিসাব';
   return `
   <section class="print-sheet due-print-sheet">
     <div class="print-org">${esc(DATA.org.name||'বাংলাবাজার ইসলাহুল মুসলিমীন ইসলামী সংগঠন')}</div>
-    <div class="due-print-sub">বকেয়া হিসাব — প্রিন্ট তারিখ: ${bnDate(todayISO())}</div>
+    <div class="due-print-sub">${categoryTitle} — প্রিন্ট তারিখ: ${bnDate(todayISO())}</div>
     <div class="due-print-summary">
       <div>বকেয়া সদস্য<b>${toBn(results.length)} জন</b></div>
       <div>মোট বকেয়া<b>${taka(totalDue)}</b></div>
@@ -1467,16 +1479,29 @@ function renderDuesPrintSheet(results, totalDue){
   </section>`;
 }
 
-function openDuesPrintPreview(){
+function openDuesPrintPreview(memberType = null){
   computeAllDues().then(results=>{
-    const totalDue = results.reduce((sum,result)=>sum+result.due,0);
+    const filteredResults = memberType
+      ? results.filter(result => (memberType === 'teacher' ? result.member.memberType === 'teacher' : result.member.memberType !== 'teacher'))
+      : results;
+    const totalDue = filteredResults.reduce((sum,result)=>sum+result.due,0);
+    const categoryName = memberType === 'student'
+      ? 'student'
+      : memberType === 'teacher'
+        ? 'teacher'
+        : 'all';
+    const categoryLabel = memberType === 'student'
+      ? 'ছাত্রদের'
+      : memberType === 'teacher'
+        ? 'শিক্ষকদের'
+        : 'সকল সদস্যের';
     const bg = openModal(`
       <div class="print-preview-toolbar">
         <button class="btn ghost sm" id="closePrintPreview">বন্ধ করুন</button>
         <button class="btn brass sm" id="printNowBtn">প্রিন্ট করুন</button>
-        <button class="btn brass sm" id="downloadPdfBtn">PDF ডাউনলোড</button>
+        <button class="btn brass sm" id="downloadPdfBtn">${categoryLabel} বকেয়া PDF ডাউনলোড</button>
       </div>
-      <div class="print-page-preview">${renderDuesPrintSheet(results,totalDue)}</div>
+      <div class="print-page-preview">${renderDuesPrintSheet(filteredResults,totalDue,memberType)}</div>
     `);
     bg.querySelector('.modal').classList.add('print-preview-modal');
     bg.querySelector('#closePrintPreview').onclick = ()=>closeModal(bg);
@@ -1502,7 +1527,7 @@ function openDuesPrintPreview(){
         document.body.appendChild(exportContainer);
         await createPdf().set({
           margin:0,
-          filename:'due-members-overview.pdf',
+          filename:`${categoryName}-due-members.pdf`,
           image:{type:'jpeg',quality:0.98},
           html2canvas:{scale:2,backgroundColor:'#fff',scrollX:0,scrollY:0},
           jsPDF:{unit:'mm',format:'a4',orientation:'portrait'},
@@ -1720,7 +1745,11 @@ function attachPageEvents(page, id){
 
   if(page==='dues'){
     const printDuesBtn=document.getElementById('printDuesBtn');
-    if(printDuesBtn) printDuesBtn.onclick=openDuesPrintPreview;
+    if(printDuesBtn) printDuesBtn.onclick=()=>openDuesPrintPreview(null);
+    const printStudentDuesBtn=document.getElementById('printStudentDuesBtn');
+    if(printStudentDuesBtn) printStudentDuesBtn.onclick=()=>openDuesPrintPreview('student');
+    const printTeacherDuesBtn=document.getElementById('printTeacherDuesBtn');
+    if(printTeacherDuesBtn) printTeacherDuesBtn.onclick=()=>openDuesPrintPreview('teacher');
     document.querySelectorAll('[data-due-tab]').forEach(tab=>{
       tab.onclick = ()=>{
         dueViewMode = tab.getAttribute('data-due-tab');
@@ -1732,14 +1761,29 @@ function attachPageEvents(page, id){
   if(page==='members'){
     const b1=document.getElementById('addMemberBtnTop'); if(b1) b1.onclick = ()=>openAddMember(null);
     const b2=document.getElementById('bulkAddBtnTop'); if(b2) b2.onclick = ()=>openBulkAdd(null);
+    const studentPdf=document.getElementById('studentMembersPdfBtn');
+    if(studentPdf) studentPdf.onclick=()=>openDuesPrintPreview('student');
+    const teacherPdf=document.getElementById('teacherMembersPdfBtn');
+    if(teacherPdf) teacherPdf.onclick=()=>openDuesPrintPreview('teacher');
+    let activeMemberType='all';
     const search = document.getElementById('memberSearch');
-    search.oninput = ()=>{
-      const q = search.value.trim().toLowerCase();
+    const applyMemberFilters=()=>{
+      const q=(search?.value||'').trim().toLowerCase();
       document.querySelectorAll('.member-row').forEach(row=>{
-        const hay = row.getAttribute('data-search').toLowerCase();
-        row.style.display = hay.includes(q) ? '' : 'none';
+        const hay=row.getAttribute('data-search').toLowerCase();
+        const rowType=row.getAttribute('data-member-type');
+        row.style.display=hay.includes(q)&&(activeMemberType==='all'||rowType===activeMemberType) ? '' : 'none';
       });
     };
+    document.querySelectorAll('.member-type-filter').forEach(button=>{
+      button.onclick=()=>{
+        document.querySelectorAll('.member-type-filter').forEach(item=>item.classList.remove('brass'));
+        button.classList.add('brass');
+        activeMemberType=button.getAttribute('data-member-type');
+        applyMemberFilters();
+      };
+    });
+    if(search) search.oninput=applyMemberFilters;
   }
   if(page==='member'){
     const mid = id;
