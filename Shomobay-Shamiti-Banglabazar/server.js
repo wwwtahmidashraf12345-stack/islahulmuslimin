@@ -22,7 +22,8 @@ app.use(express.static(path.join(__dirname, 'public'), {
   etag: false,
   lastModified: false,
   setHeaders(res, filePath) {
-    if (path.basename(filePath) === 'index.html') {
+    const fileName = path.basename(filePath);
+    if (fileName === 'index.html' || fileName === 'sw.js' || fileName === 'manifest.webmanifest') {
       res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
       res.setHeader('Pragma', 'no-cache');
       res.setHeader('Expires', '0');
